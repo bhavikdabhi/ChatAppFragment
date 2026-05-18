@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/BottomChat"
+        android:icon="@drawable/icon_chat"
+        android:title="Chat" />
+
+    <item
+        android:id="@+id/BottomStatus"
+        android:icon="@drawable/icon_status"
+        android:title="Status" />
+
+    <item
+        android:id="@+id/BottomCommu"
+        android:icon="@drawable/icon_commu"
+        android:title="Community" />
+
+    <item
+        android:id="@+id/BottomCall"
+        android:icon="@drawable/icon_call"
+        android:title="Calls" />
+</menu>

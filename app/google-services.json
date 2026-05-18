@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "903035838320",
+    "firebase_url": "https://demoproject-227bd-default-rtdb.firebaseio.com",
+    "project_id": "demoproject-227bd",
+    "storage_bucket": "demoproject-227bd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:903035838320:android:b0c7fbb3dfeda834aa79b5",
+        "android_client_info": {
+          "package_name": "com.example.chatappfragment"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvluB0O0gviykdelCeopYsDekYnqoB-Dk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:903035838320:android:cc92cc1582399eebaa79b5",
+        "android_client_info": {
+          "package_name": "com.example.noteapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvluB0O0gviykdelCeopYsDekYnqoB-Dk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:903035838320:android:3354499c8cc148dfaa79b5",
+        "android_client_info": {
+          "package_name": "com.example.tradejournal"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvluB0O0gviykdelCeopYsDekYnqoB-Dk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

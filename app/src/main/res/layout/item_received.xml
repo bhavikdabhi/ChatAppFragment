@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="start"
+    android:orientation="vertical"
+    android:padding="@dimen/_4sdp">
+
+    <TextView
+        android:id="@+id/tvReceivedMessage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/_50sdp"
+        android:background="@drawable/wa_bubble_received_bg"
+        android:padding="@dimen/_8sdp"
+        android:text="I am doing great!"
+        android:textColor="@color/wa_text_primary"
+        android:textSize="@dimen/_13ssp" />
+</LinearLayout>

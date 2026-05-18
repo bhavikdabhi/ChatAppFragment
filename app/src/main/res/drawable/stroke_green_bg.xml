@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle" >
+            <corners android:radius="@dimen/_100sdp"/>
+            <stroke android:width="@dimen/_1sdp" android:color="@color/wa_border_light" />
+            <solid android:color="@color/whatsapp_green" />
+        </shape>
+    </item>
+</selector>

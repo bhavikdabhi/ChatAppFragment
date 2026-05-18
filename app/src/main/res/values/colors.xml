@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="whatsapp_teal">#075E54</color>
+    <color name="whatsapp_teal_light">#128C7E</color>
+    <color name="whatsapp_green">#088F8F</color>
+    <color name="whatsapp_green2">#25D366</color>
+    <color name="text_secondary">#757575</color>
+    <color name="text_secondary_alpha">#8A000000</color>
+    <color name="colorSurface">#FFFFFF</color>
+    <color name="colorSurfaceDark">#121212</color>
+
+    <color name="grey">#666D80</color>
+    <color name="light_grey">#C1C7CF </color>
+    <color name="border_grey">#F3F4F6</color>
+    <color name="wa_chat_background">@color/white</color>
+    <color name="wa_search_bg">#F0F2F5</color>
+    <color name="wa_search_hint">#8696A0</color>
+
+    <color name="wa_text_primary">#111B21</color>
+    <color name="wa_text_secondary">#667781</color>
+    <color name="wa_border_light">#D1D7DB</color>
+    <color name="wa_bubble_out">#E7FFDB</color>
+    <color name="wa_bubble_in">#FFFFFF</color>
+
+
+    <color name="whatsapp_bottom_color">#088F8F</color>
+
+    <color name="whatsapp_bottom_color4">#1aff6e</color>
+
+    <color name="profile_action_bg">#0F088F8F</color> <!-- Light green with 6% alpha approximately -->
+    <color name="profile_action_bg_dark">#1A088F8F</color>
+    <color name="profile_icon_color">@color/whatsapp_green</color>
+    <color name="profile_divider_color">#E0E0E0</color>
+    <color name="profile_divider_color_dark">#2C2C2C</color>
+    <color name="profile_card_bg">@color/white</color>
+    <color name="profile_card_bg_dark">#121212</color>
+    <color name="wa_red">#EA0038</color>
+</resources>

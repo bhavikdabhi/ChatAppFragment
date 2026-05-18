@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:paddingBottom="1dp"   >
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_marginVertical="@dimen/_2sdp"
+    android:background="@color/white"
+    android:paddingHorizontal="@dimen/_12sdp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_60sdp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/imgGroup"
+            android:layout_width="@dimen/_50sdp"
+            android:layout_height="@dimen/_50sdp"
+            android:scaleType="centerCrop"
+            android:padding="@dimen/_2sdp"
+            android:src="@drawable/profileicon"
+            app:shapeAppearanceOverlay="@style/RoundedImageStyle" />
+
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginStart="@dimen/_12sdp"
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/tvGroupName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Family Group"
+                android:textSize="@dimen/_14ssp"
+                android:textColor="@android:color/black"
+                android:fontFamily="@font/roboto_semibold" />
+
+        </LinearLayout>
+    </LinearLayout>
+
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_1sdp"
+        android:background="#DDDDDD" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_60sdp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/imgGroupAnn"
+            android:layout_width="@dimen/_50sdp"
+            android:layout_height="@dimen/_50sdp"
+            android:scaleType="centerCrop"
+            android:padding="@dimen/_2sdp"
+            android:src="@drawable/profileicon"
+            app:shapeAppearanceOverlay="@style/RoundedImageStyle" />
+
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginStart="@dimen/_12sdp"
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/tvAnnouncement"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Announcements"
+                android:textSize="@dimen/_14ssp"
+                android:fontFamily="@font/roboto_regular"
+                android:textColor="@android:color/black"
+                />
+
+            <TextView
+                android:id="@+id/tvLastMessage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Last message preview..."
+                android:textSize="@dimen/_12ssp"
+                  android:fontFamily="@font/roboto_regular"
+                android:textColor="@android:color/darker_gray" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
+</LinearLayout>
