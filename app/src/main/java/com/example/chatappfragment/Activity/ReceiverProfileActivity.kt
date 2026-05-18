@@ -56,7 +56,7 @@ class ReceiverProfileActivity : AppCompatActivity() {
             binding.profileInfoContainer.visibility = if (largeAlpha > 0) View.VISIBLE else View.INVISIBLE
             
             // Small items fade in near the end (e.g. from 80% to 100% scroll)
-            val smallAlpha = ((percentage - 0.8f) * 5f).coerceIn(0f, 1f)
+            val smallAlpha = ((percentage - 0.4f) * 5f).coerceIn(0f, 1f)
             binding.collapsedProfileLayout.alpha = smallAlpha
 
             // 2. Parallax scaling/translating for the image (optional addition for extra smoothness)
