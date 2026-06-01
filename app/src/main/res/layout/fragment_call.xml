@@ -50,6 +50,37 @@
                 app:tint="@color/black" />
         </LinearLayout>
     </LinearLayout>
+    
+    <LinearLayout
+        android:id="@+id/searchLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/white"
+        android:elevation="2dp"
+        android:orientation="horizontal"
+        android:padding="@dimen/_8sdp"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/communityHeader">
+
+        <EditText
+            android:id="@+id/etSearchCall"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:hint="Search calls by name..."
+            android:paddingStart="@dimen/_8sdp"
+            android:textSize="@dimen/_14ssp"
+            android:textColor="@color/black" />
+
+        <ImageView
+            android:id="@+id/btnCloseSearch"
+            android:layout_width="@dimen/_24sdp"
+            android:layout_height="@dimen/_24sdp"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            app:tint="@color/wa_search_hint" />
+    </LinearLayout>
+
 
 
 
@@ -60,9 +91,30 @@
         android:paddingStart="@dimen/_10sdp"
         android:paddingEnd="@dimen/_10sdp"
         android:clipToPadding="false"
-        app:layout_constraintTop_toBottomOf="@id/communityHeader"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/searchLayout"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/layoutSkeleton"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="@dimen/_10sdp"
+        android:visibility="visible"
+        app:layout_constraintTop_toBottomOf="@id/searchLayout"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+
+    </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

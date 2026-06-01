@@ -37,4 +37,5 @@
     <color name="profile_card_bg">@color/white</color>
     <color name="profile_card_bg_dark">#121212</color>
     <color name="wa_red">#EA0038</color>
+    <color name="wa_bottom_bar_bg">#2A3942</color>
 </resources>

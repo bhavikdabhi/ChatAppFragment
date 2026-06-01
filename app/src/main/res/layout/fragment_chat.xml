@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    tools:context=".Fragment.ChatFragment"
+    tools:context=".mainActivity.fragment.ChatFragment"
     android:background="@color/white"
     android:layout_marginBottom="@dimen/_10sdp">
 
@@ -115,7 +115,26 @@
                      android:layout_marginTop="@dimen/_10sdp"
                      android:layout_marginEnd="@dimen/_16sdp"
                      android:clipToPadding="false"
-                     android:fontFamily="@font/roboto_regular" />
+                     android:fontFamily="@font/roboto_regular"
+                     android:visibility="gone" />
+
+                 <LinearLayout
+                     android:id="@+id/layoutSkeleton"
+                     android:layout_width="match_parent"
+                     android:layout_height="wrap_content"
+                     android:orientation="vertical"
+                     android:layout_marginStart="@dimen/_16sdp"
+                     android:layout_marginTop="@dimen/_10sdp"
+                     android:layout_marginEnd="@dimen/_16sdp"
+                     android:visibility="visible">
+
+                     <include layout="@layout/layout_skeleton_item" />
+                     <include layout="@layout/layout_skeleton_item" />
+                     <include layout="@layout/layout_skeleton_item" />
+                     <include layout="@layout/layout_skeleton_item" />
+                     <include layout="@layout/layout_skeleton_item" />
+
+                 </LinearLayout>
 
              </LinearLayout>
 

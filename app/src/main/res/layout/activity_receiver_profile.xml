@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/wa_search_bg"
-    tools:context=".Activity.ReceiverProfileActivity">
+    tools:context=".personalChat.ReceiverProfileActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
@@ -310,7 +310,6 @@
                         android:paddingHorizontal="12dp"
                         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
                 </LinearLayout>
-                
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Other Options -->

@@ -69,6 +69,23 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingBottom="@dimen/_16sdp" />
+        android:paddingBottom="@dimen/_16sdp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/layoutSkeleton"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="@dimen/_16sdp"
+        android:visibility="visible">
+
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+        <include layout="@layout/layout_skeleton_item" />
+
+    </LinearLayout>
 
 </LinearLayout>

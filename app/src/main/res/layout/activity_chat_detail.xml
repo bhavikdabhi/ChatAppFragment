@@ -4,6 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     android:background="#E5DDD5">
 
     <LinearLayout
@@ -57,21 +58,23 @@
         </LinearLayout>
 
         <ImageView
-            android:id="@+id/btnSearchMessage"
-            android:layout_width="@dimen/_20sdp"
-            android:layout_height="@dimen/_20sdp"
+            android:id="@+id/btnVoiceCall"
+            android:layout_width="@dimen/_22sdp"
+            android:layout_height="@dimen/_22sdp"
             android:layout_marginEnd="@dimen/_15sdp"
-            android:src="@drawable/icon_search"
+            android:src="@drawable/icon_call"
             app:tint="@color/white" />
 
         <ImageView
+            android:id="@+id/btnVideoCall"
             android:layout_width="@dimen/_24sdp"
             android:layout_height="@dimen/_24sdp"
             android:layout_marginEnd="@dimen/_10sdp"
-            android:src="@drawable/icon_camera"
+            android:src="@drawable/icon_video"
             app:tint="@color/white" />
 
         <ImageView
+            android:id="@+id/btnMenu"
             android:layout_width="@dimen/_20sdp"
             android:layout_height="@dimen/_20sdp"
             android:layout_marginEnd="@dimen/_10sdp"
@@ -113,8 +116,22 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:padding="@dimen/_8sdp"
+        android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@id/bottomLayout"
         app:layout_constraintTop_toBottomOf="@id/searchLayout" />
+
+    <LinearLayout
+        android:id="@+id/layoutSkeleton"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:orientation="vertical"
+        android:visibility="visible"
+        app:layout_constraintBottom_toTopOf="@id/bottomLayout"
+        app:layout_constraintTop_toBottomOf="@id/searchLayout">
+
+        <include layout="@layout/layout_skeleton_message" />
+
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/bottomLayout"

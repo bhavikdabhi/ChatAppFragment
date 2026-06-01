@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingVertical="@dimen/_10sdp"
+    android:paddingHorizontal="@dimen/_4sdp"
+    android:gravity="center_vertical">
+
+    <View
+        android:layout_width="@dimen/_40sdp"
+        android:layout_height="@dimen/_40sdp"
+        android:background="@drawable/skeleton_circle" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="@dimen/_12sdp"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="140dp"
+            android:layout_height="16dp"
+            android:background="@drawable/skeleton_pill" />
+
+        <View
+            android:layout_width="200dp"
+            android:layout_height="12dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/skeleton_pill" />
+
+    </LinearLayout>
+
+</LinearLayout>
