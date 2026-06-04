@@ -93,26 +93,47 @@ class GroupWebRtcClient(
         }
 
         pc = peerConnectionFactory?.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
-            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
+            override fun onSignalingChange(state: PeerConnection.SignalingState?) {
+                Log.d(TAG, "onSignalingChange for peer $targetUniqueId: $state")
+            }
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                Log.d(TAG, "onIceConnectionChange for peer $targetUniqueId: $state")
                 state?.let {
                     listener.onIceConnectionStateChange(targetUniqueId, it)
                 }
             }
-            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
-            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
+            override fun onIceConnectionReceivingChange(receiving: Boolean) {
+                Log.d(TAG, "onIceConnectionReceivingChange for peer $targetUniqueId: $receiving")
+            }
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {
+                Log.d(TAG, "onIceGatheringChange for peer $targetUniqueId: $state")
+            }
             override fun onIceCandidate(candidate: IceCandidate?) {
                 candidate?.let {
+                    Log.d(TAG, "onIceCandidate generated for peer $targetUniqueId: $it")
                     listener.onIceCandidate(targetUniqueId, it)
                 }
             }
-            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
-            override fun onAddStream(stream: MediaStream?) {}
-            override fun onRemoveStream(stream: MediaStream?) {}
-            override fun onDataChannel(channel: DataChannel?) {}
-            override fun onRenegotiationNeeded() {}
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {
+                Log.d(TAG, "onIceCandidatesRemoved for peer $targetUniqueId")
+            }
+            override fun onAddStream(stream: MediaStream?) {
+                Log.d(TAG, "onAddStream for peer $targetUniqueId: $stream")
+            }
+            override fun onRemoveStream(stream: MediaStream?) {
+                Log.d(TAG, "onRemoveStream for peer $targetUniqueId: $stream")
+            }
+            override fun onDataChannel(channel: DataChannel?) {
+                Log.d(TAG, "onDataChannel for peer $targetUniqueId")
+            }
+            override fun onRenegotiationNeeded() {
+                Log.d(TAG, "onRenegotiationNeeded for peer $targetUniqueId")
+            }
             override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {
-                if (receiver?.track()?.kind() == "audio") {
+                val track = receiver?.track()
+                Log.d(TAG, "onAddTrack for peer $targetUniqueId: track kind = ${track?.kind()}")
+                if (track?.kind() == "audio") {
+                    track.setEnabled(true)
                     listener.onAudioTrackAdded(targetUniqueId)
                 }
             }
