@@ -232,6 +232,14 @@ class GroupVoiceCallActivity : AppCompatActivity() {
                 launch {
                     viewModel.participants.collect { list ->
                         adapter.updateList(list)
+                        val layoutManager = binding.rvParticipants.layoutManager as? GridLayoutManager
+                        if (layoutManager != null) {
+                            val targetSpan = if (list.size <= 2) 1 else 2
+                            if (layoutManager.spanCount != targetSpan) {
+                                layoutManager.spanCount = targetSpan
+                                adapter.notifyDataSetChanged()
+                            }
+                        }
                     }
                 }
             }

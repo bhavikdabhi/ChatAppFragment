@@ -30,6 +30,47 @@ class GroupCallParticipantsAdapter : RecyclerView.Adapter<GroupCallParticipantsA
         val binding = holder.binding
         val context = holder.itemView.context
 
+        // Dynamically adjust item layout height based on participant count
+        val parentHeight = (holder.itemView.parent as? View)?.height ?: 0
+        val layoutParams = holder.itemView.layoutParams
+        val density = context.resources.displayMetrics.density
+
+        fun applyHeight(heightVal: Int) {
+            if (layoutParams.height != heightVal) {
+                layoutParams.height = heightVal
+                holder.itemView.layoutParams = layoutParams
+            }
+        }
+
+        when (participantsList.size) {
+            1 -> {
+                if (parentHeight > 0) {
+                    applyHeight(parentHeight - (16 * density).toInt())
+                } else {
+                    applyHeight(ViewGroup.LayoutParams.MATCH_PARENT)
+                    holder.itemView.post {
+                        val h = (holder.itemView.parent as? View)?.height ?: 0
+                        if (h > 0) applyHeight(h - (16 * density).toInt())
+                    }
+                }
+            }
+            2 -> {
+                if (parentHeight > 0) {
+                    applyHeight((parentHeight / 2) - (16 * density).toInt())
+                } else {
+                    applyHeight((180 * density).toInt())
+                    holder.itemView.post {
+                        val h = (holder.itemView.parent as? View)?.height ?: 0
+                        if (h > 0) applyHeight((h / 2) - (16 * density).toInt())
+                    }
+                }
+            }
+            else -> {
+                // Fixed height for grid mode (3 or more users)
+                applyHeight((140 * density).toInt())
+            }
+        }
+
         // Name
         binding.tvParticipantName.text = participant.name
 
