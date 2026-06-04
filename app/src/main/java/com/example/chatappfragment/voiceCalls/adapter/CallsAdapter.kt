@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.chatappfragment.R
 import com.example.chatappfragment.databinding.ItemCallViewBinding
 import com.example.chatappfragment.voiceCalls.VoiceCallActivity
+import com.example.chatappfragment.groupVoiceCall.GroupVoiceCallActivity
 import com.example.chatappfragment.voiceCalls._bean.CallHistoryModel
 import com.google.firebase.auth.FirebaseAuth
 import java.text.SimpleDateFormat
@@ -32,30 +33,40 @@ class CallsAdapter(private val list: ArrayList<CallHistoryModel>) :
         val data = list[position]
         val b = holder.binding
         val context = holder.itemView.context
-
+ 
         val currentUserId = FirebaseAuth.getInstance().currentUser?.uid ?: ""
         val isOutgoing = data.callerId == currentUserId
-
+        val isGroupCall = data.callType == "group_voice"
+ 
         // Display caller or receiver name depending on call direction
-        val displayName = if (isOutgoing) data.receiverName else data.callerName
+        val displayName = if (isGroupCall) data.receiverName else (if (isOutgoing) data.receiverName else data.callerName)
         val otherUserId = if (isOutgoing) data.receiverId else data.callerId
-        val otherUniqueId = if (isOutgoing) data.receiverUniqueId else data.callerUniqueId
-
+ 
         b.tvUserName.text = displayName
         b.tvCallTime.text = formatTimestamp(data.startedAt)
-
+ 
         // Bind default profile avatar
-        b.imgUser.setImageResource(R.drawable.profileicon)
-
-        // Set call type and color filter
-        when (data.type) {
+        if (isGroupCall) {
+            b.imgUser.setImageResource(R.drawable.icon_commu)
+        } else {
+            b.imgUser.setImageResource(R.drawable.profileicon)
+        }
+ 
+        // Set call type and color filter dynamically based on direction and status
+        val resolvedType = if (isOutgoing) {
+            "outgoing"
+        } else {
+            if (data.status == "missed" || data.status == "rejected" || data.status == "cancelled") {
+                "missed"
+            } else {
+                "incoming"
+            }
+        }
+ 
+        when (resolvedType) {
             "incoming" -> {
                 b.ivCallType.setImageResource(R.drawable.icon_call)
-                if (data.status == "missed" || data.status == "rejected") {
-                    b.ivCallType.setColorFilter(Color.RED)
-                } else {
-                    b.ivCallType.setColorFilter(context.getColor(R.color.whatsapp_green))
-                }
+                b.ivCallType.setColorFilter(context.getColor(R.color.whatsapp_green))
             }
             "outgoing" -> {
                 b.ivCallType.setImageResource(R.drawable.icon_call)
@@ -70,15 +81,23 @@ class CallsAdapter(private val list: ArrayList<CallHistoryModel>) :
                 b.ivCallType.setColorFilter(Color.GRAY)
             }
         }
-
+ 
         // Click on redial/call button to trigger quick call back
         b.ivCallBtn.setOnClickListener {
-            val intent = Intent(context, VoiceCallActivity::class.java).apply {
-                putExtra("is_outgoing", true)
-                putExtra("receiver_id", otherUserId)
-                putExtra("receiver_name", displayName)
+            if (isGroupCall) {
+                val intent = Intent(context, GroupVoiceCallActivity::class.java).apply {
+                    putExtra("group_id", data.receiverId)
+                    putExtra("group_name", data.receiverName)
+                }
+                context.startActivity(intent)
+            } else {
+                val intent = Intent(context, VoiceCallActivity::class.java).apply {
+                    putExtra("is_outgoing", true)
+                    putExtra("receiver_id", otherUserId)
+                    putExtra("receiver_name", displayName)
+                }
+                context.startActivity(intent)
             }
-            context.startActivity(intent)
         }
     }
 

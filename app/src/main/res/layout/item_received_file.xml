@@ -15,6 +15,17 @@
         android:orientation="vertical"
         android:padding="@dimen/_4sdp">
 
+        <TextView
+            android:id="@+id/tvSenderName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:textColor="@color/whatsapp_green"
+            android:textSize="@dimen/_11ssp"
+            android:visibility="gone"
+            android:layout_marginBottom="@dimen/_2sdp"
+            android:paddingHorizontal="@dimen/_4sdp" />
+
         <ImageView
             android:id="@+id/ivReceivedImage"
             android:layout_width="@dimen/_180sdp"

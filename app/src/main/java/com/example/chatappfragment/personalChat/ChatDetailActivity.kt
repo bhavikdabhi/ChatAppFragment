@@ -1,6 +1,7 @@
 package com.example.chatappfragment.personalChat
 
 import com.example.chatappfragment.voiceCalls.VoiceCallActivity
+import com.example.chatappfragment.groupVoiceCall.GroupVoiceCallActivity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -43,6 +44,17 @@ class ChatDetailActivity : AppCompatActivity() {
     private lateinit var chatRef: DatabaseReference
     private lateinit var storage: FirebaseStorage
 
+    private var isGroup = false
+    private var isCommunity = false
+    private var currentSenderName = "User"
+    private var senderUniqueId = ""
+    private var receiverUniqueId = ""
+    private var receiverName = ""
+
+    private var receiverPresenceListener: ValueEventListener? = null
+    private val groupPresencesMap = HashMap<String, String>()
+    private val groupPresenceListeners = HashMap<String, ValueEventListener>()
+
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { uploadFile(it, "image") }
     }
@@ -61,38 +73,80 @@ class ChatDetailActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         storage = FirebaseStorage.getInstance()
-        receiverId = intent.getStringExtra("receiver_id")
-        val receiverName = intent.getStringExtra("receiver_name")
-        val intentReceiverUniqueId = intent.getStringExtra("receiver_unique_id") ?: ""
+        isGroup = intent.getBooleanExtra("is_group", false)
+        isCommunity = intent.getBooleanExtra("is_community", false)
+        receiverName = when {
+            isGroup -> intent.getStringExtra("group_name")
+            isCommunity -> intent.getStringExtra("community_name")
+            else -> intent.getStringExtra("receiver_name")
+        } ?: ""
         binding.tvReceiverName.text = receiverName
 
         binding.layoutSkeleton.startPulseAnimation()
 
         val usersRef = FirebaseDatabase.getInstance().getReference("Users")
-        usersRef.child(senderId!!).addListenerForSingleValueEvent(object : ValueEventListener {
-            override fun onDataChange(senderSnapshot: DataSnapshot) {
-                val senderUniqueId = senderSnapshot.child("uniqueId").value?.toString() ?: ""
-                
-                if (intentReceiverUniqueId.isNotEmpty()) {
-                    setupChatRoom(senderUniqueId, intentReceiverUniqueId)
-                } else {
-                    usersRef.child(receiverId!!).addListenerForSingleValueEvent(object : ValueEventListener {
-                        override fun onDataChange(receiverSnapshot: DataSnapshot) {
-                            val receiverUniqueId = receiverSnapshot.child("uniqueId").value?.toString() ?: ""
-                            setupChatRoom(senderUniqueId, receiverUniqueId)
-                        }
 
-                        override fun onCancelled(error: DatabaseError) {
-                            setupChatRoom("", "")
-                        }
-                    })
+        if (isGroup || isCommunity) {
+            binding.imgReceiver.setImageResource(R.drawable.icon_commu)
+            binding.tvStatus.text = if (isGroup) "Group Chat" else "Community Chat"
+            binding.btnVoiceCall.visibility = View.VISIBLE
+            binding.btnVideoCall.visibility = View.GONE
+
+            if (isGroup) {
+                val groupId = intent.getStringExtra("group_id") ?: ""
+                chatRoomId = groupId
+            } else {
+                val communityId = intent.getStringExtra("community_id") ?: ""
+                chatRoomId = communityId
+            }
+            chatRef = FirebaseDatabase.getInstance().getReference("messages").child(chatRoomId!!)
+
+            usersRef.child(senderId!!).addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(senderSnapshot: DataSnapshot) {
+                    senderUniqueId = senderSnapshot.child("uniqueId").value?.toString() ?: ""
+                    currentSenderName = senderSnapshot.child("name").value?.toString() ?: "User"
+                    setupRecyclerView()
+                    readMessages()
+                    markAsRead()
+                    observeGroupPresence()
                 }
-            }
 
-            override fun onCancelled(error: DatabaseError) {
-                setupChatRoom("", "")
-            }
-        })
+                override fun onCancelled(error: DatabaseError) {
+                    setupRecyclerView()
+                    readMessages()
+                }
+            })
+        } else {
+            receiverId = intent.getStringExtra("receiver_id")
+            val intentReceiverUniqueId = intent.getStringExtra("receiver_unique_id") ?: ""
+
+            usersRef.child(senderId!!).addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(senderSnapshot: DataSnapshot) {
+                    senderUniqueId = senderSnapshot.child("uniqueId").value?.toString() ?: ""
+                    currentSenderName = senderSnapshot.child("name").value?.toString() ?: "User"
+
+                    if (intentReceiverUniqueId.isNotEmpty()) {
+                        receiverUniqueId = intentReceiverUniqueId
+                        initPrivateChat()
+                    } else {
+                        usersRef.child(receiverId!!).addListenerForSingleValueEvent(object : ValueEventListener {
+                            override fun onDataChange(receiverSnapshot: DataSnapshot) {
+                                receiverUniqueId = receiverSnapshot.child("uniqueId").value?.toString() ?: ""
+                                initPrivateChat()
+                            }
+
+                            override fun onCancelled(error: DatabaseError) {
+                                initPrivateChat()
+                            }
+                        })
+                    }
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    initPrivateChat()
+                }
+            })
+        }
 
         binding.btnSend.setOnClickListener {
             val msg = binding.etMessage.text.toString()
@@ -109,22 +163,33 @@ class ChatDetailActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
 
         val profileClickListener = View.OnClickListener {
-            val intent = Intent(this, ReceiverProfileActivity::class.java)
-            // You can pass the receiver ID, name, or image URI here to display in the profile
-            intent.putExtra("receiver_name", receiverName)
-            startActivity(intent)
+            if (isGroup) {
+                Toast.makeText(this, "Group details coming soon!", Toast.LENGTH_SHORT).show()
+            } else {
+                val intent = Intent(this, ReceiverProfileActivity::class.java)
+                intent.putExtra("receiver_name", receiverName)
+                startActivity(intent)
+            }
         }
 
         binding.tvReceiverName.setOnClickListener(profileClickListener)
         binding.imgReceiver.setOnClickListener(profileClickListener)
 
         binding.btnVoiceCall.setOnClickListener {
-            val intent = Intent(this, VoiceCallActivity::class.java).apply {
-                putExtra("is_outgoing", true)
-                putExtra("receiver_id", receiverId)
-                putExtra("receiver_name", receiverName)
+            if (isGroup || isCommunity) {
+                val intent = Intent(this, GroupVoiceCallActivity::class.java).apply {
+                    putExtra("group_id", chatRoomId)
+                    putExtra("group_name", receiverName)
+                }
+                startActivity(intent)
+            } else {
+                val intent = Intent(this, VoiceCallActivity::class.java).apply {
+                    putExtra("is_outgoing", true)
+                    putExtra("receiver_id", receiverId)
+                    putExtra("receiver_name", receiverName)
+                }
+                startActivity(intent)
             }
-            startActivity(intent)
         }
 
         binding.btnVideoCall.setOnClickListener {
@@ -213,17 +278,140 @@ class ChatDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun initPrivateChat() {
+        val id1 = if (senderUniqueId.isNotEmpty()) senderUniqueId else senderId!!
+        val id2 = if (receiverUniqueId.isNotEmpty()) receiverUniqueId else receiverId!!
+        chatRoomId = if (id1 < id2) id1 + "_" + id2 else id2 + "_" + id1
+        chatRef = FirebaseDatabase.getInstance().getReference("messages").child(chatRoomId!!)
+        setupRecyclerView()
+        readMessages()
+        markAsRead()
+        observeReceiverPresence()
+    }
+
     private fun sendMessage(msg: String, type: String, fileUrl: String, fileName: String) {
+        val messagesRef = FirebaseDatabase.getInstance().getReference("messages").child(chatRoomId!!)
+        val messageId = messagesRef.push().key ?: return
+
+        val timestamp = System.currentTimeMillis()
+        val senderIdentifier = if (senderUniqueId.isNotEmpty()) senderUniqueId else senderId!!
+        
         val messageObject = Message(
-            message = msg,
-            senderId = senderId!!,
-            timestamp = System.currentTimeMillis(),
-            read = false,
+            messageId = messageId,
+            senderId = senderIdentifier,
             type = type,
-            fileUrl = fileUrl,
-            fileName = fileName
+            text = msg,
+            mediaUrl = fileUrl,
+            fileName = fileName,
+            sentAt = timestamp,
+            deliveredTo = mapOf(senderIdentifier to true),
+            readBy = mapOf(senderIdentifier to timestamp),
+            senderName = if (isGroup || isCommunity) currentSenderName else ""
         )
-        chatRef.push().setValue(messageObject)
+
+        // 1. Write the message
+        messagesRef.child(messageId).setValue(messageObject)
+
+        val conversationType = when {
+            isGroup -> "group"
+            isCommunity -> "community"
+            else -> "private"
+        }
+
+        // 2. Update user_conversations (Inbox) directly without global conversations node
+        if (!isGroup && !isCommunity) {
+            val receiverIdentifier = if (receiverUniqueId.isNotEmpty()) receiverUniqueId else receiverId!!
+
+            // Update sender inbox
+            val senderConvoRef = FirebaseDatabase.getInstance().getReference("user_conversations")
+                .child(senderIdentifier).child(chatRoomId!!)
+            senderConvoRef.setValue(mapOf(
+                "conversationId" to chatRoomId!!,
+                "type" to conversationType,
+                "lastMessage" to if (type == "text") msg else "[Media]",
+                "lastMessageType" to type,
+                "lastMessageSenderId" to senderIdentifier,
+                "lastMessageTime" to timestamp,
+                "unreadCount" to 0,
+                "participants" to mapOf(senderIdentifier to true, receiverIdentifier to true),
+                "receiverName" to receiverName,
+                "receiverUniqueId" to receiverIdentifier,
+                "receiverId" to (receiverId ?: "")
+            ))
+
+            // Update receiver inbox (increment unreadCount)
+            val receiverConvoRef = FirebaseDatabase.getInstance().getReference("user_conversations")
+                .child(receiverIdentifier).child(chatRoomId!!)
+            receiverConvoRef.child("unreadCount").addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val currentUnread = snapshot.getValue(Int::class.java) ?: 0
+                    receiverConvoRef.setValue(mapOf(
+                        "conversationId" to chatRoomId!!,
+                        "type" to conversationType,
+                        "lastMessage" to if (type == "text") msg else "[Media]",
+                        "lastMessageType" to type,
+                        "lastMessageSenderId" to senderIdentifier,
+                        "lastMessageTime" to timestamp,
+                        "unreadCount" to currentUnread + 1,
+                        "participants" to mapOf(senderIdentifier to true, receiverIdentifier to true),
+                        "receiverName" to currentSenderName,
+                        "receiverUniqueId" to senderIdentifier,
+                        "receiverId" to (senderId ?: "")
+                    ))
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            })
+        } else {
+            val membersRef = FirebaseDatabase.getInstance().getReference("group_members").child(chatRoomId!!)
+            membersRef.addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val participantsMap = HashMap<String, Boolean>()
+                    for (memberSnapshot in snapshot.children) {
+                        val memberUniqueId = memberSnapshot.key ?: continue
+                        participantsMap[memberUniqueId] = true
+                    }
+
+                    for (memberSnapshot in snapshot.children) {
+                        val memberUniqueId = memberSnapshot.key ?: continue
+                        val memberConvoRef = FirebaseDatabase.getInstance().getReference("user_conversations")
+                            .child(memberUniqueId).child(chatRoomId!!)
+
+                        if (memberUniqueId == senderIdentifier) {
+                            memberConvoRef.setValue(mapOf(
+                                "conversationId" to chatRoomId!!,
+                                "type" to conversationType,
+                                "lastMessage" to if (type == "text") msg else "[Media]",
+                                "lastMessageType" to type,
+                                "lastMessageSenderId" to senderIdentifier,
+                                "lastMessageTime" to timestamp,
+                                "unreadCount" to 0,
+                                "participants" to participantsMap,
+                                "groupName" to receiverName
+                            ))
+                        } else {
+                            memberConvoRef.child("unreadCount").addListenerForSingleValueEvent(object : ValueEventListener {
+                                override fun onDataChange(unreadSnapshot: DataSnapshot) {
+                                    val currentUnread = unreadSnapshot.getValue(Int::class.java) ?: 0
+                                    memberConvoRef.setValue(mapOf(
+                                        "conversationId" to chatRoomId!!,
+                                        "type" to conversationType,
+                                        "lastMessage" to if (type == "text") msg else "[Media]",
+                                        "lastMessageType" to type,
+                                        "lastMessageSenderId" to senderIdentifier,
+                                        "lastMessageTime" to timestamp,
+                                        "unreadCount" to currentUnread + 1,
+                                        "participants" to participantsMap,
+                                        "groupName" to receiverName
+                                    ))
+                                }
+                                override fun onCancelled(error: DatabaseError) {}
+                            })
+                        }
+                    }
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            })
+        }
     }
 
     private fun readMessages() {
@@ -235,6 +423,10 @@ class ChatDetailActivity : AppCompatActivity() {
 
                 messageList.clear()
                 for (data in snapshot.children) {
+                    if (data.key == "isChat" || data.key == "conversationId" || data.key == "type" || 
+                        data.key == "createdBy" || data.key == "createdAt" || data.key == "lastMessage" || 
+                        data.key == "lastMessageType" || data.key == "lastMessageSenderId" || 
+                        data.key == "lastMessageTime" || data.key == "participants") continue
                     val message = data.getValue(Message::class.java)
                     message?.let { messageList.add(it) }
                 }
@@ -249,12 +441,18 @@ class ChatDetailActivity : AppCompatActivity() {
     }
 
     private fun markAsRead() {
+        val senderIdentifier = if (senderUniqueId.isNotEmpty()) senderUniqueId else senderId!!
+
+        FirebaseDatabase.getInstance().getReference("user_conversations")
+            .child(senderIdentifier).child(chatRoomId!!).child("unreadCount").setValue(0)
+
         chatRef.addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                val timestamp = System.currentTimeMillis()
                 for (data in snapshot.children) {
-                    val message = data.getValue(Message::class.java)
-                    if (message != null && message.senderId != senderId && !message.read) {
-                        data.ref.child("read").setValue(true)
+                    val messageSenderId = data.child("senderId").value?.toString() ?: ""
+                    if (messageSenderId.isNotEmpty() && messageSenderId != senderIdentifier) {
+                        data.ref.child("readBy").child(senderIdentifier).setValue(timestamp)
                     }
                 }
             }
@@ -262,22 +460,73 @@ class ChatDetailActivity : AppCompatActivity() {
         })
     }
 
-    private fun setupRecyclerView() {
-        messageList = mutableListOf()
-        messageAdapter = MessageAdapter(this, messageList)
-        binding.chatRecyclerView.layoutManager = LinearLayoutManager(this)
-        binding.chatRecyclerView.adapter = messageAdapter
+    private fun observeReceiverPresence() {
+        val receiverIdentifier = if (receiverUniqueId.isNotEmpty()) receiverUniqueId else receiverId!!
+        val presenceRef = FirebaseDatabase.getInstance().getReference("unique_ids").child(receiverIdentifier)
+
+        receiverPresenceListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val isOnline = snapshot.child("isOnline").value?.toString() ?: "false"
+                binding.tvStatus.text = if (isOnline == "true") "Online" else "Offline"
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        }
+        presenceRef.addValueEventListener(receiverPresenceListener!!)
     }
 
-    private fun setupChatRoom(senderUniqueId: String, receiverUniqueId: String) {
-        val id1 = if (senderUniqueId.isNotEmpty()) senderUniqueId else senderId!!
-        val id2 = if (receiverUniqueId.isNotEmpty()) receiverUniqueId else receiverId!!
-        
-        chatRoomId = if (id1 < id2) id1 + id2 else id2 + id1
-        chatRef = FirebaseDatabase.getInstance().getReference("Chats").child(chatRoomId!!)
-        
-        setupRecyclerView()
-        readMessages()
-        markAsRead()
+    private fun observeGroupPresence() {
+        val groupId = chatRoomId ?: return
+        val membersRef = FirebaseDatabase.getInstance().getReference("group_members").child(groupId)
+
+        membersRef.addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val totalMembers = snapshot.childrenCount
+                for (memberSnapshot in snapshot.children) {
+                    val memberUniqueId = memberSnapshot.key ?: continue
+                    val presenceRef = FirebaseDatabase.getInstance().getReference("unique_ids").child(memberUniqueId)
+
+                    val listener = object : ValueEventListener {
+                        override fun onDataChange(presenceSnapshot: DataSnapshot) {
+                            val isOnline = presenceSnapshot.child("isOnline").value?.toString() ?: "false"
+                            groupPresencesMap[memberUniqueId] = isOnline
+                            updateGroupPresenceStatus(totalMembers)
+                        }
+
+                        override fun onCancelled(error: DatabaseError) {}
+                    }
+                    groupPresenceListeners[memberUniqueId] = listener
+                    presenceRef.addValueEventListener(listener)
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
+    }
+
+    private fun updateGroupPresenceStatus(totalMembers: Long) {
+        val onlineCount = groupPresencesMap.values.count { it == "true" }
+        binding.tvStatus.text = "$totalMembers members, $onlineCount online"
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        receiverPresenceListener?.let { listener ->
+            val receiverIdentifier = if (receiverUniqueId.isNotEmpty()) receiverUniqueId else receiverId!!
+            FirebaseDatabase.getInstance().getReference("unique_ids")
+                .child(receiverIdentifier).removeEventListener(listener)
+        }
+        for ((memberUniqueId, listener) in groupPresenceListeners) {
+            FirebaseDatabase.getInstance().getReference("unique_ids")
+                .child(memberUniqueId).removeEventListener(listener)
+        }
+    }
+
+    private fun setupRecyclerView() {
+        messageList = mutableListOf()
+        val senderIdentifier = if (senderUniqueId.isNotEmpty()) senderUniqueId else senderId!!
+        messageAdapter = MessageAdapter(this, messageList, senderIdentifier)
+        binding.chatRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.chatRecyclerView.adapter = messageAdapter
     }
 }

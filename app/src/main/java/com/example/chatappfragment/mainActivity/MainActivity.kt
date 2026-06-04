@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         // Start listening to incoming call invitations and update token
         setupCallInvitationListener()
         updateFcmToken()
+        setupPresenceSystem()
     }
 
     private fun setupCallInvitationListener() {
@@ -93,15 +94,23 @@ class MainActivity : AppCompatActivity() {
                 val status = snapshot.child("status").value?.toString() ?: ""
                 val startedAt = snapshot.child("startedAt").value as? Long ?: 0L
                 val currentTime = System.currentTimeMillis()
+                val isGroupCall = snapshot.child("isGroupCall").value as? Boolean ?: false
+                val groupId = snapshot.child("groupId").value?.toString() ?: ""
+                val groupCallId = snapshot.child("groupCallId").value?.toString() ?: ""
+                val receiverUniqueId = snapshot.child("receiverUniqueId").value?.toString() ?: ""
 
-                // Validate if call is active (less than 60 seconds old) and status is ringing
-                if (callId.isNotEmpty() && callerId.isNotEmpty() && status == "ringing" && (currentTime - startedAt < 60000)) {
+                // Validate if call is active (less than 5 minutes old to allow clock drift) and status is ringing
+                if (callId.isNotEmpty() && callerId.isNotEmpty() && status == "ringing" && (currentTime - startedAt < 300000)) {
                     Log.d(TAG, "Received call invitation: $callId from $callerName. Launching IncomingCallActivity.")
                     val intent = Intent(this@MainActivity, IncomingCallActivity::class.java).apply {
                         putExtra("call_id", callId)
                         putExtra("caller_id", callerId)
                         putExtra("caller_name", callerName)
                         putExtra("receiver_name", receiverName)
+                        putExtra("is_group_call", isGroupCall)
+                        putExtra("group_id", groupId)
+                        putExtra("group_call_id", groupCallId)
+                        putExtra("receiver_unique_id", receiverUniqueId)
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     }
                     startActivity(intent)
@@ -149,7 +158,7 @@ class MainActivity : AppCompatActivity() {
                 if (snapshot.exists() && !snapshot.hasChild("uniqueId")) {
                     generateUniqueId(uniqueIdsRef) { uniqueId ->
                         userRef.child("uniqueId").setValue(uniqueId)
-                        uniqueIdsRef.child(uniqueId).setValue(uid)
+                        uniqueIdsRef.child(uniqueId).setValue(mapOf("uid" to uid, "isOnline" to "true"))
                     }
                 }
             }
@@ -187,5 +196,30 @@ class MainActivity : AppCompatActivity() {
             callInvitationsRef?.removeEventListener(listener)
         }
         super.onDestroy()
+    }
+
+    private fun setupPresenceSystem() {
+        val currentUserId = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val database = FirebaseDatabase.getInstance()
+        val usersRef = database.getReference("Users").child(currentUserId)
+
+        usersRef.child("uniqueId").addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val uniqueId = snapshot.value?.toString() ?: return
+                val presenceRef = database.getReference("unique_ids").child(uniqueId)
+
+                // When connected, set isOnline: "true"
+                presenceRef.child("uid").setValue(currentUserId)
+                presenceRef.child("isOnline").setValue("true")
+
+                // Update Users/$uid/online to true
+                usersRef.child("online").setValue(true)
+
+                // On disconnect, set isOnline: "false" and update Users/$uid/online to false
+                presenceRef.child("isOnline").onDisconnect().setValue("false")
+                usersRef.child("online").onDisconnect().setValue(false)
+            }
+            override fun onCancelled(error: DatabaseError) {}
+        })
     }
 }

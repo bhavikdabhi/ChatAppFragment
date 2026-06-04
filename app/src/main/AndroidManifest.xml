@@ -37,6 +37,11 @@
             android:showOnLockScreen="true"
             android:turnScreenOn="true" />
         <activity
+            android:name=".groupVoiceCall.GroupVoiceCallActivity"
+            android:exported="false"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true" />
+        <activity
             android:name=".voiceCalls.IncomingCallActivity"
             android:exported="false"
             android:showOnLockScreen="true"
@@ -44,6 +49,10 @@
 
         <service
             android:name=".voiceCalls.service.CallForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
+            android:name=".groupVoiceCall.GroupCallForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
         <service
@@ -65,6 +74,12 @@
             android:exported="false" />
         <activity
             android:name=".mainActivity.SelectUserActivity"
+            android:exported="false" />
+        <activity
+            android:name=".mainActivity.CreateGroupActivity"
+            android:exported="false" />
+        <activity
+            android:name=".community.CreateCommunityActivity"
             android:exported="false" />
         <activity
             android:name=".authentication.LoginActivity"

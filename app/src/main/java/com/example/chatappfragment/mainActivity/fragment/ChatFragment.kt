@@ -36,6 +36,24 @@ class ChatFragment : Fragment() {
     private lateinit var chatAdapter: ChatMessageAdapter
     private var allUsersList = mutableListOf<ChatMessage>()
     private var originalChatList: List<ChatMessage> = listOf()
+    private val activeChatsMap = HashMap<String, ChatMessage>()
+
+    private fun updateChatsList() {
+        val sortedChats = activeChatsMap.values.sortedByDescending { it.lastMessageTimestamp }
+        allUsersList = sortedChats.toMutableList()
+        originalChatList = sortedChats
+        chatAdapter.updateList(sortedChats)
+
+        binding.layoutSkeleton.stopPulseAnimation()
+        binding.layoutSkeleton.visibility = View.GONE
+        binding.recyclerViewChats.visibility = View.VISIBLE
+    }
+
+    private fun formatTime(timestamp: Long): String {
+        if (timestamp == 0L) return ""
+        val sdf = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault())
+        return sdf.format(java.util.Date(timestamp))
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -112,9 +130,8 @@ class ChatFragment : Fragment() {
     }
 
     private fun chatMessageCompo() {
-        val currentUserId = FirebaseAuth.getInstance().currentUser?.uid
+        val currentUserId = FirebaseAuth.getInstance().currentUser?.uid ?: return
         val dbRef = FirebaseDatabase.getInstance().getReference("Users")
-        val chatsRef = FirebaseDatabase.getInstance().getReference("Chats")
 
         binding.layoutSkeleton.startPulseAnimation()
 
@@ -122,83 +139,91 @@ class ChatFragment : Fragment() {
         binding.recyclerViewChats.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerViewChats.adapter = chatAdapter
 
-        dbRef.addValueEventListener(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val currentUserUniqueId = currentUserId?.let { uid ->
-                    snapshot.child(uid).child("uniqueId").value?.toString()
-                } ?: ""
+        // Fetch current user's uniqueId first
+        dbRef.child(currentUserId).child("uniqueId").addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(userSnap: DataSnapshot) {
+                val currentUserUniqueId = userSnap.value?.toString() ?: currentUserId
+                val userConvosRef = FirebaseDatabase.getInstance().getReference("user_conversations").child(currentUserUniqueId)
 
-                val users = mutableListOf<ChatMessage>()
-                for (userSnapshot in snapshot.children) {
-                    val name = userSnapshot.child("name").value.toString()
-                    val uid = userSnapshot.child("uid").value.toString()
-                    val mobile = userSnapshot.child("mobile").value.toString()
-                    val uniqueId = userSnapshot.child("uniqueId").value?.toString() ?: ""
+                // Listen to User's Inbox (user_conversations under uniqueId)
+                userConvosRef.addValueEventListener(object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        if (!snapshot.exists()) {
+                            binding.layoutSkeleton.stopPulseAnimation()
+                            binding.layoutSkeleton.visibility = View.GONE
+                            activeChatsMap.clear()
+                            updateChatsList()
+                            return
+                        }
 
-                    if (uid != currentUserId) {
-                        // For each user, let's count unread messages in the chat room
-                        val id1 = if (currentUserUniqueId.isNotEmpty()) currentUserUniqueId else (currentUserId ?: "")
-                        val id2 = if (uniqueId.isNotEmpty()) uniqueId else uid
-                        val roomId = if (id1 < id2) id1 + id2 else id2 + id1
+                        val activeConvos = mutableListOf<String>()
+                        for (convoSnapshot in snapshot.children) {
+                            val conversationId = convoSnapshot.child("conversationId").value?.toString() ?: continue
+                            val type = convoSnapshot.child("type").value?.toString() ?: "private"
+                            val unreadCount = convoSnapshot.child("unreadCount").getValue(Int::class.java) ?: 0
+                            val lastMessage = convoSnapshot.child("lastMessage").value?.toString() ?: ""
+                            val lastMessageTime = convoSnapshot.child("lastMessageTime").getValue(Long::class.java) ?: 0L
 
-                        chatsRef.child(roomId).addValueEventListener(object : ValueEventListener {
-                            override fun onDataChange(chatSnapshot: DataSnapshot) {
-                                var unreadCount = 0
-                                var lastMessage = mobile // default to mobile if no chat
-                                var lastTime = ""
+                            activeConvos.add(conversationId)
 
-                                for (messageSnapshot in chatSnapshot.children) {
-                                    val sender = messageSnapshot.child("senderId").value.toString()
-                                    val isRead = messageSnapshot.child("read").getValue(Boolean::class.java) ?: false
-                                    lastMessage = messageSnapshot.child("message").value.toString()
+                            if (type == "private") {
+                                val name = convoSnapshot.child("receiverName").value?.toString() ?: "User"
+                                val uniqueId = convoSnapshot.child("receiverUniqueId").value?.toString() ?: ""
+                                val receiverId = convoSnapshot.child("receiverId").value?.toString() ?: ""
 
-                                    if (sender != currentUserId && !isRead) {
-                                        unreadCount++
-                                    }
-                                }
+                                val updatedUser = ChatMessage(
+                                    uid = receiverId,
+                                    name = name,
+                                    message = lastMessage,
+                                    time = formatTime(lastMessageTime),
+                                    imageUrl = R.drawable.profileicon,
+                                    unreadCount = unreadCount,
+                                    isGroup = false,
+                                    isFavourite = false,
+                                    uniqueId = uniqueId,
+                                    lastMessageTimestamp = lastMessageTime,
+                                    isChat = "personal"
+                                )
+                                activeChatsMap[conversationId] = updatedUser
+                            } else {
+                                val groupName = convoSnapshot.child("groupName").value?.toString() ?: "Group"
 
-                                if (chatSnapshot.childrenCount > 0) {
-                                    val updatedUser = ChatMessage(
-                                        uid = uid,
-                                        name = name,
-                                        message = lastMessage,
-                                        time = lastTime,
-                                        imageUrl = R.drawable.a,
-                                        unreadCount = unreadCount,
-                                        isGroup = false,
-                                        isFavourite = false,
-                                        uniqueId = uniqueId
-                                    )
-
-                                    // Update user in the list
-                                    val index = users.indexOfFirst { it.uid == uid }
-                                    if (index != -1) {
-                                        users[index] = updatedUser
-                                    } else {
-                                        users.add(updatedUser)
-                                    }
-                                } else {
-                                    val index = users.indexOfFirst { it.uid == uid }
-                                    if (index != -1) {
-                                        users.removeAt(index)
-                                    }
-                                }
-
-                                binding.layoutSkeleton.stopPulseAnimation()
-                                binding.layoutSkeleton.visibility = View.GONE
-                                binding.recyclerViewChats.visibility = View.VISIBLE
-
-                                allUsersList = users
-                                originalChatList = users
-                                chatAdapter.updateList(users)
+                                val groupItem = ChatMessage(
+                                    uid = conversationId,
+                                    name = groupName,
+                                    message = lastMessage,
+                                    time = formatTime(lastMessageTime),
+                                    imageUrl = R.drawable.icon_commu,
+                                    unreadCount = unreadCount,
+                                    isGroup = (type == "group"),
+                                    isFavourite = false,
+                                    uniqueId = "",
+                                    lastMessageTimestamp = lastMessageTime,
+                                    isChat = if (type == "group") "Group" else "Community"
+                                )
+                                activeChatsMap[conversationId] = groupItem
                             }
+                        }
 
-                            override fun onCancelled(error: DatabaseError) {}
-                        })
+                        // Remove stale conversations
+                        val keysToRemove = activeChatsMap.keys.filter { !activeConvos.contains(it) }
+                        for (key in keysToRemove) {
+                            activeChatsMap.remove(key)
+                        }
+                        updateChatsList()
                     }
-                }
+
+                    override fun onCancelled(error: DatabaseError) {
+                        binding.layoutSkeleton.stopPulseAnimation()
+                        binding.layoutSkeleton.visibility = View.GONE
+                    }
+                })
             }
-            override fun onCancelled(error: DatabaseError) {}
+
+            override fun onCancelled(error: DatabaseError) {
+                binding.layoutSkeleton.stopPulseAnimation()
+                binding.layoutSkeleton.visibility = View.GONE
+            }
         })
     }
 
@@ -231,7 +256,7 @@ class ChatFragment : Fragment() {
                 val filteredList = when (item.title) {
                     "All" -> originalChatList
                     "Unread" -> originalChatList.filter { it.unreadCount > 0 }
-                    "Group" -> originalChatList.filter { it.isGroup }
+                    "Group" -> originalChatList.filter { it.isChat == "Group" || it.isChat == "Community" }
                     "Favourite" -> originalChatList.filter { it.isFavourite }
                     else -> originalChatList
                 }

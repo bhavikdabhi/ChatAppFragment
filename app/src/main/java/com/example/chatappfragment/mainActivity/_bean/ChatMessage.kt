@@ -11,5 +11,7 @@ data class ChatMessage(
     val unreadCount: Int = 0,
     val isGroup: Boolean = false,
     val isFavourite: Boolean = false,
-    val uniqueId: String = ""
+    val uniqueId: String = "",
+    val lastMessageTimestamp: Long = 0L,
+    val isChat: String = "personal"
 )

@@ -1,5 +1,6 @@
 package com.example.chatappfragment.mainActivity
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -30,6 +31,10 @@ class SelectUserActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
 
         binding.layoutSkeleton.startPulseAnimation()
+
+        binding.btnNewGroup.setOnClickListener {
+            startActivity(Intent(this, CreateGroupActivity::class.java))
+        }
 
         setupRecyclerView()
         fetchUsers()

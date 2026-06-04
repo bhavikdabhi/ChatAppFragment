@@ -15,8 +15,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class MessageAdapter(val context: Context, private var messageList: List<Message>) :
-    RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+class MessageAdapter(
+    val context: Context,
+    private var messageList: List<Message>,
+    private val currentUserUniqueId: String
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     fun updateList(newList: List<Message>) {
         messageList = newList
@@ -30,7 +33,8 @@ class MessageAdapter(val context: Context, private var messageList: List<Message
     inner class ReceiverViewHolder(val binding: ItemReceivedFileBinding) : RecyclerView.ViewHolder(binding.root)
 
     override fun getItemViewType(position: Int): Int {
-        return if (FirebaseAuth.getInstance().currentUser?.uid == messageList[position].senderId) {
+        val senderId = messageList[position].senderId
+        return if (senderId == currentUserUniqueId || (currentUserUniqueId.isEmpty() && senderId == FirebaseAuth.getInstance().currentUser?.uid)) {
             ITEM_SENT
         } else {
             ITEM_RECEIVE
@@ -87,6 +91,13 @@ class MessageAdapter(val context: Context, private var messageList: List<Message
             b.tvReceivedTime.text = time
             b.tvReceivedMessage.text = message.message
             b.tvReceivedMessage.visibility = if (message.message.isEmpty() && message.type != "text") View.GONE else View.VISIBLE
+
+            if (message.senderName.isNotEmpty()) {
+                b.tvSenderName.visibility = View.VISIBLE
+                b.tvSenderName.text = message.senderName
+            } else {
+                b.tvSenderName.visibility = View.GONE
+            }
 
             // Reset visibility
             b.ivReceivedImage.visibility = View.GONE

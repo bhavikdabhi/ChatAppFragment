@@ -3,6 +3,7 @@ package com.example.chatappfragment.voiceCalls.repository
 import com.example.chatappfragment.voiceCalls._bean.CallHistoryModel
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.channels.awaitClose
@@ -19,47 +20,122 @@ class CallRepository @Inject constructor(
 
     /**
      * Inserts a call log for both caller and receiver in Firebase Realtime Database under
-     * call_history/{userId}/{callId}.
+     * calls/{callId} and indexes them under user_calls/{userId}/{callId}.
      */
     fun insertCallHistory(callerHistory: CallHistoryModel, receiverHistory: CallHistoryModel) {
-        val historyRef = firebaseDatabase.getReference("call_history")
+        val callsRef = firebaseDatabase.getReference("calls")
+        val userCallsRef = firebaseDatabase.getReference("user_calls")
+        val usersRef = firebaseDatabase.getReference("Users")
         
-        // Write caller call history
-        historyRef.child(callerHistory.callerId)
-            .child(callerHistory.callId)
-            .setValue(callerHistory)
+        // Write call details
+        callsRef.child(callerHistory.callId).setValue(callerHistory)
 
-        // Write receiver call history
-        historyRef.child(receiverHistory.receiverId)
-            .child(receiverHistory.callId)
-            .setValue(receiverHistory)
+        val callerId = callerHistory.callerId
+        val receiverId = receiverHistory.receiverId
+
+        fun writeIndices(callerUnique: String, receiverUnique: String) {
+            userCallsRef.child(callerUnique).child(callerHistory.callId).setValue(callerHistory.startedAt)
+            userCallsRef.child(receiverUnique).child(receiverHistory.callId).setValue(receiverHistory.startedAt)
+        }
+
+        if (callerHistory.callerUniqueId.isNotEmpty() && receiverHistory.receiverUniqueId.isNotEmpty()) {
+            writeIndices(callerHistory.callerUniqueId, receiverHistory.receiverUniqueId)
+        } else {
+            // Retrieve caller uniqueId
+            usersRef.child(callerId).child("uniqueId").addListenerForSingleValueEvent(object : ValueEventListener {
+                override fun onDataChange(callerSnap: DataSnapshot) {
+                    val callerUnique = callerSnap.value?.toString() ?: callerId
+                    // Retrieve receiver uniqueId
+                    usersRef.child(receiverId).child("uniqueId").addListenerForSingleValueEvent(object : ValueEventListener {
+                        override fun onDataChange(receiverSnap: DataSnapshot) {
+                            val receiverUnique = receiverSnap.value?.toString() ?: receiverId
+                            writeIndices(callerUnique, receiverUnique)
+                        }
+                        override fun onCancelled(error: DatabaseError) {
+                            writeIndices(callerUnique, receiverId)
+                        }
+                    })
+                }
+                override fun onCancelled(error: DatabaseError) {
+                    writeIndices(callerId, receiverId)
+                }
+            })
+        }
     }
 
     /**
      * Listens to the call history of a user in real-time.
      */
     fun getCallHistory(userId: String): Flow<List<CallHistoryModel>> = callbackFlow {
-        val ref = firebaseDatabase.getReference("call_history").child(userId)
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val list = mutableListOf<CallHistoryModel>()
-                for (child in snapshot.children) {
-                    val model = child.getValue(CallHistoryModel::class.java)
-                    if (model != null) {
-                        list.add(model)
+        val database = FirebaseDatabase.getInstance()
+        val usersRef = database.getReference("Users")
+        val callsRef = database.getReference("calls")
+        
+        var userCallsRef: DatabaseReference? = null
+        var listener: ValueEventListener? = null
+
+        usersRef.child(userId).child("uniqueId").addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(userSnap: DataSnapshot) {
+                val uniqueId = userSnap.value?.toString() ?: userId
+                val ref = database.getReference("user_calls").child(uniqueId)
+                userCallsRef = ref
+
+                val lst = object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        val list = mutableListOf<CallHistoryModel>()
+                        val childrenCount = snapshot.childrenCount
+                        if (childrenCount == 0L) {
+                            trySend(emptyList())
+                            return
+                        }
+                        
+                        var loadedCount = 0L
+                        for (child in snapshot.children) {
+                            val callId = child.key ?: continue
+                            callsRef.child(callId).addListenerForSingleValueEvent(object : ValueEventListener {
+                                override fun onDataChange(callSnapshot: DataSnapshot) {
+                                    val model = callSnapshot.getValue(CallHistoryModel::class.java)
+                                    if (model != null) {
+                                        list.add(model)
+                                    }
+                                    loadedCount++
+                                    if (loadedCount >= childrenCount) {
+                                        list.sortByDescending { it.startedAt }
+                                        trySend(list)
+                                    }
+                                }
+
+                                override fun onCancelled(error: DatabaseError) {
+                                    loadedCount++
+                                    if (loadedCount >= childrenCount) {
+                                        list.sortByDescending { it.startedAt }
+                                        trySend(list)
+                                    }
+                                }
+                            })
+                        }
+                    }
+
+                    override fun onCancelled(error: DatabaseError) {
+                        close(error.toException())
                     }
                 }
-                // Sort by startedAt descending so new calls show up at the top
-                list.sortByDescending { it.startedAt }
-                trySend(list)
+                listener = lst
+                ref.addValueEventListener(lst)
             }
 
             override fun onCancelled(error: DatabaseError) {
-                close(error.toException())
+                trySend(emptyList())
+            }
+        })
+
+        awaitClose {
+            val ref = userCallsRef
+            val lst = listener
+            if (ref != null && lst != null) {
+                ref.removeEventListener(lst)
             }
         }
-        ref.addValueEventListener(listener)
-        awaitClose { ref.removeEventListener(listener) }
     }
 
     /**

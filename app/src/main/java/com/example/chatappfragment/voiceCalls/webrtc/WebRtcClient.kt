@@ -231,6 +231,11 @@ class WebRtcClient @Inject constructor(
                         Log.d(TAG, "Added queued remote ICE candidate: $candidate")
                         iterator.remove()
                     }
+                    
+                    if (sdp.type == SessionDescription.Type.OFFER) {
+                        Log.d(TAG, "Remote description is OFFER. Creating answer.")
+                        createAnswer()
+                    }
                 }
             }
             override fun onCreateFailure(error: String?) {}

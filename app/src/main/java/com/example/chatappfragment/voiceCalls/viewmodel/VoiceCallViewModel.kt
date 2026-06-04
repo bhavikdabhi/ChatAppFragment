@@ -217,9 +217,8 @@ class VoiceCallViewModel @Inject constructor(
                 if (status == "ringing" || status == "answering" || status == "connecting") {
                     val sdp = snapshot.child("offer").child("sdp").value?.toString() ?: ""
                     if (sdp.isNotEmpty()) {
-                        // Set remote offer SDP and create answer SDP
+                        // Set remote offer SDP and let client automatically create answer
                         webRtcClient.setRemoteDescription(SessionDescription(SessionDescription.Type.OFFER, sdp))
-                        webRtcClient.createAnswer()
                         
                         // Stop listening to offer once processed
                         callRef.removeEventListener(this)

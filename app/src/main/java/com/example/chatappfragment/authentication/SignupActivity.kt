@@ -66,7 +66,7 @@ class SignupActivity : AppCompatActivity() {
             )
 
             database.child(uid).setValue(userMap).addOnSuccessListener {
-                uniqueIdsRef.child(uniqueId).setValue(uid).addOnSuccessListener {
+                uniqueIdsRef.child(uniqueId).setValue(mapOf("uid" to uid, "isOnline" to "true")).addOnSuccessListener {
                     val intent = Intent(this, MainActivity::class.java)
                     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     startActivity(intent)

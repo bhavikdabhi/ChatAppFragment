@@ -12,6 +12,7 @@ import com.example.chatappfragment.databinding.ActivityIncomingCallBinding
 import com.example.chatappfragment.voiceCalls._bean.CallHistoryModel
 import com.example.chatappfragment.voiceCalls.repository.CallRepository
 import com.example.chatappfragment.voiceCalls.fcm.CallNotificationService
+import com.example.chatappfragment.groupVoiceCall.GroupVoiceCallActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -40,6 +41,11 @@ class IncomingCallActivity : AppCompatActivity() {
     private var callerId = ""
     private var callerName = "Caller"
     private var receiverName = "User"
+    private var isGroupCall = false
+    private var groupId = ""
+    private var groupCallId = ""
+    private var receiverUniqueId = ""
+    private var isCallAccepted = false
     
     private var callRefListener: ValueEventListener? = null
 
@@ -52,8 +58,12 @@ class IncomingCallActivity : AppCompatActivity() {
         callerId = intent.getStringExtra("caller_id") ?: ""
         callerName = intent.getStringExtra("caller_name") ?: "Unknown User"
         receiverName = intent.getStringExtra("receiver_name") ?: "User"
+        isGroupCall = intent.getBooleanExtra("is_group_call", false)
+        groupId = intent.getStringExtra("group_id") ?: ""
+        groupCallId = intent.getStringExtra("group_call_id") ?: ""
+        receiverUniqueId = intent.getStringExtra("receiver_unique_id") ?: ""
 
-        binding.tvCallerName.text = callerName
+        binding.tvCallerName.text = if (isGroupCall) receiverName else callerName
 
         // Start playing ringtone
         playRingtone()
@@ -87,9 +97,19 @@ class IncomingCallActivity : AppCompatActivity() {
     private fun listenForCallCancellation() {
         if (callId.isEmpty()) return
         
-        val callRef = firebaseDatabase.getReference("calls").child(callId)
+        val callRef = if (isGroupCall) {
+            firebaseDatabase.getReference("group_calls").child(groupId)
+        } else {
+            firebaseDatabase.getReference("calls").child(callId)
+        }
+        
         callRefListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                if (!snapshot.exists()) {
+                    Log.d(TAG, "Call node deleted. Closing screen.")
+                    cleanupAndFinish()
+                    return
+                }
                 val status = snapshot.child("status").value?.toString() ?: ""
                 Log.d(TAG, "Call status updated: $status")
                 
@@ -108,28 +128,53 @@ class IncomingCallActivity : AppCompatActivity() {
     }
 
     private fun acceptCall() {
+        isCallAccepted = true
         stopRingtone()
         cancelIncomingNotification()
         
         // Remove DB signaling listener before moving forward
         removeCallListener()
 
-        // Update signaling state to answering
-        if (callId.isNotEmpty()) {
-            firebaseDatabase.getReference("calls").child(callId).child("status").setValue("answering")
-        }
+        val currentUserId = firebaseAuth.currentUser?.uid ?: ""
 
-        // Launch VoiceCallActivity
-        val intent = Intent(this, VoiceCallActivity::class.java).apply {
-            putExtra("call_id", callId)
-            putExtra("caller_id", callerId)
-            putExtra("caller_name", callerName)
-            putExtra("receiver_name", receiverName)
-            putExtra("is_outgoing", false)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        if (isGroupCall) {
+            // Delete invitation
+            if (currentUserId.isNotEmpty() && groupId.isNotEmpty()) {
+                firebaseDatabase.getReference("call_invitations")
+                    .child(currentUserId)
+                    .child(groupId)
+                    .removeValue()
+            }
+
+            // Launch GroupVoiceCallActivity
+            val intent = Intent(this, GroupVoiceCallActivity::class.java).apply {
+                putExtra("group_id", groupId)
+                putExtra("group_name", receiverName)
+                putExtra("group_call_id", groupCallId)
+                putExtra("caller_id", callerId)
+                putExtra("caller_name", callerName)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            startActivity(intent)
+            finish()
+        } else {
+            // Update signaling state to answering
+            if (callId.isNotEmpty()) {
+                firebaseDatabase.getReference("calls").child(callId).child("status").setValue("answering")
+            }
+
+            // Launch VoiceCallActivity
+            val intent = Intent(this, VoiceCallActivity::class.java).apply {
+                putExtra("call_id", callId)
+                putExtra("caller_id", callerId)
+                putExtra("caller_name", callerName)
+                putExtra("receiver_name", receiverName)
+                putExtra("is_outgoing", false)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            startActivity(intent)
+            finish()
         }
-        startActivity(intent)
-        finish()
     }
 
     private fun declineCall() {
@@ -138,40 +183,74 @@ class IncomingCallActivity : AppCompatActivity() {
 
         val currentUserId = firebaseAuth.currentUser?.uid ?: ""
 
-        // Log history as rejected/missed
-        if (callId.isNotEmpty() && currentUserId.isNotEmpty()) {
-            val startedAt = System.currentTimeMillis()
-            
-            val callerLog = CallHistoryModel(
-                callId = callId,
-                callerId = callerId,
-                receiverId = currentUserId,
-                callerName = callerName,
-                receiverName = receiverName,
-                type = "outgoing",
-                status = "rejected",
-                duration = 0L,
-                startedAt = startedAt,
-                endedAt = startedAt
-            )
+        if (isGroupCall) {
+            if (currentUserId.isNotEmpty() && groupId.isNotEmpty()) {
+                // Delete invitation for current user
+                firebaseDatabase.getReference("call_invitations")
+                    .child(currentUserId)
+                    .child(groupId)
+                    .removeValue()
 
-            val receiverLog = CallHistoryModel(
-                callId = callId,
-                callerId = callerId,
-                receiverId = currentUserId,
-                callerName = callerName,
-                receiverName = receiverName,
-                type = "incoming",
-                status = "rejected",
-                duration = 0L,
-                startedAt = startedAt,
-                endedAt = startedAt
-            )
+                val updateStatus = { uniqueId: String ->
+                    if (uniqueId.isNotEmpty()) {
+                        firebaseDatabase.getReference("group_calls")
+                            .child(groupId)
+                            .child("participants")
+                            .child(uniqueId)
+                            .child("status")
+                            .setValue("declined")
+                    }
+                }
 
-            callRepository.insertCallHistory(callerLog, receiverLog)
+                if (receiverUniqueId.isNotEmpty()) {
+                    updateStatus(receiverUniqueId)
+                } else {
+                    firebaseDatabase.getReference("Users").child(currentUserId).child("uniqueId")
+                        .addListenerForSingleValueEvent(object : ValueEventListener {
+                            override fun onDataChange(snapshot: DataSnapshot) {
+                                val uId = snapshot.value?.toString() ?: ""
+                                updateStatus(uId)
+                            }
+                            override fun onCancelled(error: DatabaseError) {}
+                        })
+                }
+            }
+        } else {
+            // Log history as rejected/missed (for private call)
+            if (callId.isNotEmpty() && currentUserId.isNotEmpty()) {
+                val startedAt = System.currentTimeMillis()
+                
+                val callerLog = CallHistoryModel(
+                    callId = callId,
+                    callerId = callerId,
+                    receiverId = currentUserId,
+                    callerName = callerName,
+                    receiverName = receiverName,
+                    type = "outgoing",
+                    status = "rejected",
+                    duration = 0L,
+                    startedAt = startedAt,
+                    endedAt = startedAt
+                )
 
-            // Update signaling state to rejected
-            firebaseDatabase.getReference("calls").child(callId).child("status").setValue("rejected")
+                val receiverLog = CallHistoryModel(
+                    callId = callId,
+                    callerId = callerId,
+                    receiverId = currentUserId,
+                    callerName = callerName,
+                    receiverName = receiverName,
+                    type = "incoming",
+                    status = "rejected",
+                    duration = 0L,
+                    startedAt = startedAt,
+                    endedAt = startedAt
+                )
+
+                callRepository.insertCallHistory(callerLog, receiverLog)
+
+                // Update signaling state to rejected
+                firebaseDatabase.getReference("calls").child(callId).child("status").setValue("rejected")
+            }
         }
 
         cleanupAndFinish()
@@ -184,9 +263,12 @@ class IncomingCallActivity : AppCompatActivity() {
 
     private fun removeCallListener() {
         callRefListener?.let {
-            if (callId.isNotEmpty()) {
-                firebaseDatabase.getReference("calls").child(callId).removeEventListener(it)
+            val ref = if (isGroupCall) {
+                firebaseDatabase.getReference("group_calls").child(groupId)
+            } else {
+                firebaseDatabase.getReference("calls").child(callId)
             }
+            ref.removeEventListener(it)
         }
         callRefListener = null
     }
@@ -199,6 +281,42 @@ class IncomingCallActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (isGroupCall && !isCallAccepted) {
+            val currentUserId = firebaseAuth.currentUser?.uid ?: ""
+            if (currentUserId.isNotEmpty() && groupId.isNotEmpty()) {
+                val updateStatus = { uniqueId: String ->
+                    if (uniqueId.isNotEmpty()) {
+                        firebaseDatabase.getReference("group_calls")
+                            .child(groupId)
+                            .child("participants")
+                            .child(uniqueId)
+                            .child("status")
+                            .addListenerForSingleValueEvent(object : ValueEventListener {
+                                override fun onDataChange(snapshot: DataSnapshot) {
+                                    val currentStatus = snapshot.value?.toString() ?: ""
+                                    if (currentStatus == "ringing" || currentStatus == "connecting" || currentStatus.isEmpty()) {
+                                        snapshot.ref.setValue("declined")
+                                    }
+                                }
+                                override fun onCancelled(error: DatabaseError) {}
+                            })
+                    }
+                }
+
+                if (receiverUniqueId.isNotEmpty()) {
+                    updateStatus(receiverUniqueId)
+                } else {
+                    firebaseDatabase.getReference("Users").child(currentUserId).child("uniqueId")
+                        .addListenerForSingleValueEvent(object : ValueEventListener {
+                            override fun onDataChange(snapshot: DataSnapshot) {
+                                val uId = snapshot.value?.toString() ?: ""
+                                updateStatus(uId)
+                            }
+                            override fun onCancelled(error: DatabaseError) {}
+                        })
+                }
+            }
+        }
         cleanupAndFinish()
         super.onDestroy()
     }
